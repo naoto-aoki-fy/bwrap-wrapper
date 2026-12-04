@@ -50,7 +50,8 @@ class TransformTests(unittest.TestCase):
         self.assertTrue(result.is_codex and result.home_inserted)
         self.assertEqual(result.args, [
             "--dev-bind", "/dev", "/dev", "--dev", "/other",
-            "--tmpfs", HOME, "--dir", HOME + "/.codex",
+            "--tmpfs", HOME, "--ro-bind-try", HOME + "/.agents", HOME + "/.agents",
+            "--dir", HOME + "/.codex",
             "--ro-bind-try", HOME + "/.codex/packages", HOME + "/.codex/packages",
             "--bind-try", HOME + "/.codex/memories", HOME + "/.codex/memories",
             "--ro-bind-try", HOME + "/.codex/AGENTS.md", HOME + "/.codex/AGENTS.md",
@@ -115,6 +116,10 @@ class TransformTests(unittest.TestCase):
                 result = self.rewrite(args)
                 self.assertEqual(result.project_tmp_index, len(root))
                 self.assertEqual(result.args[:len(root) + len(mask)], root + mask)
+                home_index = len(root) + len(mask)
+                self.assertEqual(result.args[home_index:home_index + 5],
+                                 ["--tmpfs", HOME, "--ro-bind-try", HOME + "/.agents",
+                                  HOME + "/.agents"])
                 self.assertEqual(result.args[-(len(policy) + 2):], args[-(len(policy) + 2):])
                 self.assertNotIn("/tmp", result.args)
                 self.assertTrue(result.home_inserted)

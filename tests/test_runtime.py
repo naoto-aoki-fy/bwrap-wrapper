@@ -57,8 +57,6 @@ class RuntimeTests(unittest.TestCase):
             "--ro-bind", "/", "/", "--bind", "/tmp", "/tmp",
             "--dev", "/dev", "--ro-bind", protected, protected,
             "--bind", workspace, workspace,
-            # Keep the fixture independent of host mounts by consuming the separator.
-            "--bind", "source", "--", "/bin/codex-linux-sandbox", policy,
         ]
         home = str(self.runtime.home)
         overlay = self.runtime.settings.parent / "cwd/example"
@@ -66,28 +64,35 @@ class RuntimeTests(unittest.TestCase):
         overlay.touch()
         packages = home + "/.codex/packages"
         memories = home + "/.codex/memories"
-        agents = home + "/.codex/AGENTS.md"
+        agents_md = home + "/.codex/AGENTS.md"
+        agents_dir = home + "/.agents"
         cache = self.runtime.home / ".cache/codex/tmp/workspace"
         marker = cache / "kept"
-        for attempt in range(2):
-            result = self.runtime.command([self.launcher], args, umask=0)
-            self.assertEqual((result.returncode, result.stderr), (0, b""))
-            forwarded = os.fsdecode(result.stdout).split("\0")[:-1]
-            self.assertRegex(forwarded[4], r"^\d+$")
-            self.assertEqual(forwarded, [
-                "--ro-bind", "/", "/", "--bind-fd", forwarded[4], "/tmp",
-                "--dev-bind", "/dev", "/dev",
-                "--tmpfs", home, "--dir", home + "/.codex",
-                "--ro-bind-try", packages, packages, "--bind-try", memories, memories,
-                "--ro-bind-try", agents, agents,
-                "--bind", workspace, workspace, "--ro-bind", str(overlay), "/workspace/example",
-                "--bind", "source", "--", "/bin/codex-linux-sandbox", policy,
-            ])
-            self.assertEqual(cache.stat().st_mode & 0o777, 0o700)
-            if attempt == 0:
-                marker.write_bytes(b"kept")
-            else:
-                self.assertEqual(marker.read_bytes(), b"kept")
+        for legacy in (False, True):
+            with self.subTest(legacy=legacy):
+                command = codex(helper_options=[policy], legacy=legacy)
+                # Consume the separator to keep the fixture independent of host mounts.
+                separator = command.index("--")
+                command[separator:separator] = ("--bind", "source")
+                result = self.runtime.command([self.launcher], [*args, *command], umask=0)
+                self.assertEqual((result.returncode, result.stderr), (0, b""))
+                forwarded = os.fsdecode(result.stdout).split("\0")[:-1]
+                self.assertRegex(forwarded[4], r"^\d+$")
+                self.assertEqual(forwarded, [
+                    "--ro-bind", "/", "/", "--bind-fd", forwarded[4], "/tmp",
+                    "--dev-bind", "/dev", "/dev",
+                    "--tmpfs", home, "--ro-bind-try", agents_dir, agents_dir,
+                    "--dir", home + "/.codex",
+                    "--ro-bind-try", packages, packages, "--bind-try", memories, memories,
+                    "--ro-bind-try", agents_md, agents_md,
+                    "--bind", workspace, workspace, "--ro-bind", str(overlay), "/workspace/example",
+                    *command,
+                ])
+                self.assertEqual(cache.stat().st_mode & 0o777, 0o700)
+                if legacy:
+                    self.assertEqual(marker.read_bytes(), b"kept")
+                else:
+                    marker.write_bytes(b"kept")
 
     def test_project_tmp_rejects_symlinked_project_components(self):
         target = self.root / "other"

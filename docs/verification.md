@@ -100,9 +100,9 @@ The shared fixtures use equivalent JSON and TOML settings and the same fake
 executable. Separate test drivers inject a synthetic mount table. The tests
 compare forwarded bytes, exit or signal outcomes, and complete successful
 logs with the timestamp and PID normalized. They check the project `/tmp`
-bind in the Python result and compare the remaining arguments and log entries
-against the Rust reference. Failure cases check diagnostic categories and
-which log artifacts were created.
+bind and the read-only `~/.agents` mount in the Python result, then compare
+the remaining arguments and log entries against the Rust reference.
+Failure cases check diagnostic categories and which log artifacts were created.
 
 ## Real mount isolation
 
@@ -121,11 +121,11 @@ BWRAP_ISOLATION_LEGACY=/absolute/path/to/compatible/bwrap \
 
 Set both variables to run both formats together. Each format runs through
 the installed `bwrap` with workspaces inside and outside HOME and all
-eight combinations of packages, memories, and `AGENTS.md` present or absent.
-That is 16 cases per format. Fixtures are synthetic, with a read-only root
-mount and writable binds into temporary directories. The checks cover HOME
-hiding, generated helper execution and directory permissions, optional
-sources, workspace writes, overlays, configured extra directories, unrelated
-read-only mounts, and `/tmp` isolation and writes to the project cache. Real
-WSL2 drive masking and end-to-end Codex sessions require target-host checks in
-addition to this suite.
+16 combinations of packages, memories, `AGENTS.md`, and `~/.agents`
+present or absent. That is 32 cases per format. Fixtures are synthetic, with
+a read-only root mount and writable binds into temporary directories. The
+checks cover HOME hiding, read-only access to `~/.agents`, generated helper
+execution and directory permissions, optional sources, workspace writes,
+overlays, configured extra directories, unrelated read-only mounts, and
+`/tmp` isolation and writes to the project cache. Real WSL2 drive masking and
+end-to-end Codex sessions require target-host checks in addition to this suite.

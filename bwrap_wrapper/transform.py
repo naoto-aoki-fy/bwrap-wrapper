@@ -70,7 +70,9 @@ def _helper_directory(command, home):
 
 
 def _home_mounts(home, helper):
-    args = ["--tmpfs", home, "--dir", os.path.join(home, ".codex")]
+    agents = os.path.join(home, ".agents")
+    args = ["--tmpfs", home, "--ro-bind-try", agents, agents,
+            "--dir", os.path.join(home, ".codex")]
     for option, name in (
         ("--ro-bind-try", "packages"),
         ("--bind-try", "memories"),

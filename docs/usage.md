@@ -116,9 +116,10 @@ their original mount sequence around the changes.
    Incomplete groups and other mounts are preserved. For example, the Codex
    daemon directory mask remains in place.
 4. Before the first exact `--bind WORKSPACE WORKSPACE`, mount tmpfs on HOME,
-   create `HOME/.codex`, and re-expose packages and `AGENTS.md` read-only and
-   memories writable. These three mounts use Bubblewrap's `--ro-bind-try` and
-   `--bind-try` options to skip missing sources. If a current-format command
+   expose `~/.agents` as read-only, create `HOME/.codex`, and re-expose
+   packages and `AGENTS.md` read-only and memories writable. These mounts use
+   Bubblewrap's `--ro-bind-try` and `--bind-try` options to skip missing sources.
+   If a current-format command
    names exactly
    `HOME/.codex/tmp/arg0-linux/<directory>/codex-linux-sandbox`,
    create the two empty helper parent directories in the sandbox and bind

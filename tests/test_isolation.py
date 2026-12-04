@@ -55,6 +55,13 @@ if [ "$AGENTS" = 1 ]; then
 else
     [ ! -e "$HOME/.codex/AGENTS.md" ]
 fi
+if [ "$HOME_AGENTS" = 1 ]; then
+    [ "$(cat "$HOME/.agents/data")" = 'user agents' ]
+    deny_write "$HOME/.agents/data"
+    deny_write "$HOME/.agents/new"
+else
+    [ ! -e "$HOME/.agents" ]
+fi
 printf workspace > "$WORKSPACE/new"
 [ "$(cat "$WORKSPACE/.git/config")" = git ]
 printf updated > "$WORKSPACE/.git/config"
@@ -95,7 +102,7 @@ class IsolationTests(unittest.TestCase):
         self.assertTrue(os.path.isabs(real) and os.path.isfile(real) and os.access(real, os.X_OK),
                         f"{variable} requires the absolute path of an executable Bubblewrap")
         for nested in (False, True):
-            for present in range(8):
+            for present in range(16):
                 with self.subTest(nested=nested, present=present):
                     self.run_case(real, legacy, nested, present)
 
@@ -127,11 +134,12 @@ class IsolationTests(unittest.TestCase):
                 }),
             }
             optional = (
-                (1, "packages/data", "package"),
-                (2, "memories/data", "memory"),
-                (4, "AGENTS.md", "agents"),
+                (1, dot_codex, "packages/data", "package"),
+                (2, dot_codex, "memories/data", "memory"),
+                (4, dot_codex, "AGENTS.md", "agents"),
+                (8, home, ".agents/data", "user agents"),
             )
-            files.update({dot_codex / name: data for bit, name, data in optional if present & bit})
+            files.update({base / name: data for bit, base, name, data in optional if present & bit})
             for path, data in files.items():
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(data, encoding="utf-8")
@@ -170,7 +178,7 @@ class IsolationTests(unittest.TestCase):
                 "EXTRA": str(extra), "GENERATED": generated, "LC_ALL": "C",
                 "HOST_TMP_FILE": str(host_tmp_file), "TMP_MASK": str(tmp_mask),
                 "PACKAGES": str(present & 1), "MEMORIES": str((present >> 1) & 1),
-                "AGENTS": str((present >> 2) & 1),
+                "AGENTS": str((present >> 2) & 1), "HOME_AGENTS": str((present >> 3) & 1),
             }
             result = subprocess.run([self.launcher, *args], env=env, capture_output=True,
                                     cwd=root, timeout=15)
@@ -182,9 +190,10 @@ class IsolationTests(unittest.TestCase):
             self.assertEqual((git / "config").read_bytes(), b"updated")
             self.assertEqual((workspace / "overlay").read_bytes(), b"original")
             self.assertEqual((home / "private").read_bytes(), b"private")
-            for bit, name, data in optional:
+            for bit, base, name, data in optional:
                 if present & bit:
                     expected = b"updated" if bit == 2 else data.encode("utf-8")
-                    self.assertEqual((dot_codex / name).read_bytes(), expected)
+                    self.assertEqual((base / name).read_bytes(), expected)
                 else:
-                    self.assertFalse((dot_codex / name.partition("/")[0]).exists())
+                    self.assertFalse((base / name.partition("/")[0]).exists())
+            self.assertFalse((home / ".agents/new").exists())

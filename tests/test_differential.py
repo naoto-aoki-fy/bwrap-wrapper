@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import signal
 import tempfile
 import unittest
@@ -60,7 +61,8 @@ class DifferentialTests(unittest.TestCase):
         )
 
     def compare(self, args, *, synthetic=False, env=None, status=0, failure=None, logged=False,
-                log_directory=None, expected_stdout=None, input=None, project_tmp=False):
+                log_directory=None, expected_stdout=None, input=None, project_tmp=False,
+                home_agents=False):
         runtime = self.runtime
         env = dict(runtime.env if env is None else env)
         if synthetic:
@@ -92,6 +94,24 @@ class DifferentialTests(unittest.TestCase):
                 if log is not None:
                     log = log.replace(b"\nModified args: --bind-fd " + fd + b" /tmp ",
                                       b"\nModified args: ", 1)
+            if home_agents and launcher == launchers[1]:
+                home = str(runtime.home)
+                agents = str(runtime.home / ".agents")
+                prefix = ("--tmpfs", home)
+                mount = ("--ro-bind-try", agents, agents)
+                suffix = ("--dir", str(runtime.home / ".codex"))
+                with_mount = b"\0".join(map(os.fsencode, (*prefix, *mount, *suffix))) + b"\0"
+                without_mount = b"\0".join(map(os.fsencode, (*prefix, *suffix))) + b"\0"
+                self.assertIn(with_mount, stdout)
+                stdout = stdout.replace(with_mount, without_mount, 1)
+                if log is not None:
+                    header, label, remaining = log.partition(b"\nModified args: ")
+                    modified, newline, tail = remaining.partition(b"\n")
+                    with_mount = shlex.join((*prefix, *mount, *suffix)).encode("utf-8")
+                    without_mount = shlex.join((*prefix, *suffix)).encode("utf-8")
+                    self.assertIn(with_mount, modified)
+                    modified = modified.replace(with_mount, without_mount, 1)
+                    log = header + label + modified + newline + tail
             if expected_stdout is not None:
                 self.assertEqual(stdout, expected_stdout)
             if log_directory is not None:
@@ -129,7 +149,7 @@ class DifferentialTests(unittest.TestCase):
         for legacy in (False, True):
             with self.subTest(legacy=legacy):
                 self.compare(codex(options, policy, command, legacy=legacy, helper=helper),
-                             synthetic=True, logged=True, project_tmp=True)
+                             synthetic=True, logged=True, project_tmp=True, home_agents=True)
         self.compare(codex(), synthetic=True, logged=True)
         self.compare(["--argv0", "codex-linux-sandbox", "--bind", "source", "--", "/bin/codex"],
                      synthetic=True, logged=True)
@@ -147,7 +167,8 @@ class DifferentialTests(unittest.TestCase):
         work = os.fsdecode(b"/work\xff")
         options = ["--bind", work, work, "--ro-bind", work + "/.git", work + "/.git"]
         self.compare(codex(options, ["--sandbox-policy-cwd", work], ["--", b"nested\xff"]),
-                     synthetic=True, env=env, log_directory=False, project_tmp=True)
+                     synthetic=True, env=env, log_directory=False, project_tmp=True,
+                     home_agents=True)
 
     def test_failures_and_signal_termination(self):
         self.settings(True)
