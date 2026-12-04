@@ -77,6 +77,8 @@ def _home_mounts(home, helper):
         ("--ro-bind-try", "packages"),
         ("--bind-try", "memories"),
         ("--ro-bind-try", "AGENTS.md"),
+        ("--ro-bind-try", "skills/.system"),
+        ("--ro-bind-try", "plugins/cache"),
     ):
         path = os.path.join(home, ".codex", name)
         args.extend((option, path, path))

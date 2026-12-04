@@ -55,6 +55,8 @@ class TransformTests(unittest.TestCase):
             "--ro-bind-try", HOME + "/.codex/packages", HOME + "/.codex/packages",
             "--bind-try", HOME + "/.codex/memories", HOME + "/.codex/memories",
             "--ro-bind-try", HOME + "/.codex/AGENTS.md", HOME + "/.codex/AGENTS.md",
+            "--ro-bind-try", HOME + "/.codex/skills/.system", HOME + "/.codex/skills/.system",
+            "--ro-bind-try", HOME + "/.codex/plugins/cache", HOME + "/.codex/plugins/cache",
             "--dir", HOME + "/.codex/tmp", "--dir", HOME + "/.codex/tmp/arg0-linux",
             "--ro-bind", GENERATED, GENERATED,
             *bind, "--ro-bind", "/config/overlay1", WORK + "/overlay1",
@@ -90,6 +92,8 @@ class TransformTests(unittest.TestCase):
             ["--argv0", HELPER, "--", "codex"],
             ["--argv0", HELPER, "--", "/bin/codex/"],
             ["--", "/bin/other", "--", HELPER],
+            ["--dev", "/dev", "--bind", WORK, WORK, "--", "/bin/other", policy, WORK],
+            ["--bind", WORK, WORK, "--argv0", HELPER, "--", "/bin/other", policy, WORK],
             ["--"],
         ]:
             with self.subTest(args=args):
@@ -120,6 +124,11 @@ class TransformTests(unittest.TestCase):
                 self.assertEqual(result.args[home_index:home_index + 5],
                                  ["--tmpfs", HOME, "--ro-bind-try", HOME + "/.agents",
                                   HOME + "/.agents"])
+                for name in ("skills/.system", "plugins/cache"):
+                    path = HOME + "/.codex/" + name
+                    self.assertEqual(result.args.count(path), 2)
+                    index = result.args.index(path)
+                    self.assertEqual(result.args[index - 1:index + 2], ["--ro-bind-try", path, path])
                 self.assertEqual(result.args[-(len(policy) + 2):], args[-(len(policy) + 2):])
                 self.assertNotIn("/tmp", result.args)
                 self.assertTrue(result.home_inserted)

@@ -66,6 +66,8 @@ class RuntimeTests(unittest.TestCase):
         memories = home + "/.codex/memories"
         agents_md = home + "/.codex/AGENTS.md"
         agents_dir = home + "/.agents"
+        system_skills = home + "/.codex/skills/.system"
+        plugin_cache = home + "/.codex/plugins/cache"
         cache = self.runtime.home / ".cache/codex/tmp/workspace"
         marker = cache / "kept"
         for legacy in (False, True):
@@ -85,6 +87,8 @@ class RuntimeTests(unittest.TestCase):
                     "--dir", home + "/.codex",
                     "--ro-bind-try", packages, packages, "--bind-try", memories, memories,
                     "--ro-bind-try", agents_md, agents_md,
+                    "--ro-bind-try", system_skills, system_skills,
+                    "--ro-bind-try", plugin_cache, plugin_cache,
                     "--bind", workspace, workspace, "--ro-bind", str(overlay), "/workspace/example",
                     *command,
                 ])
